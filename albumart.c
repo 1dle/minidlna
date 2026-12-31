@@ -426,3 +426,79 @@ find_album_art(const char *path, uint8_t *image_data, int image_size)
 
 	return ret;
 }
+
+#ifndef WATCHED_LIST
+#define WATCHED_LIST "/var/lib/hurkamm/watched.txt"
+#endif
+#define WATCHED_MAX (8 * 1024 * 1024)
+
+static char *watched_list = NULL;
+static unsigned int watched_version = 0;
+
+/* Loads the list when the file is another one than before.
+ * Without a file nothing is watched. */
+static void
+load_watched_list(void)
+{
+	static struct stat known;
+	struct stat st;
+	FILE *file;
+	size_t size;
+
+	if( stat(WATCHED_LIST, &st) != 0 )
+		memset(&st, 0, sizeof(st));
+	if( st.st_ino == known.st_ino && st.st_size == known.st_size && st.st_mtim.tv_sec == known.st_mtim.tv_sec && st.st_mtim.tv_nsec == known.st_mtim.tv_nsec )
+		return;
+	known = st;
+	watched_version++;
+	free(watched_list);
+	watched_list = NULL;
+	if( !S_ISREG(st.st_mode) || st.st_size > WATCHED_MAX || !(file = fopen(WATCHED_LIST, "r")) )
+		return;
+	/* A line break on both sides, so that only whole lines match */
+	watched_list = malloc(st.st_size + 3);
+	if( watched_list )
+	{
+		watched_list[0] = '\n';
+		size = fread(watched_list + 1, 1, st.st_size, file);
+		watched_list[size + 1] = '\n';
+		watched_list[size + 2] = '\0';
+	}
+	fclose(file);
+}
+
+/* Returns 1 once after each change. The first look is not a change. */
+int
+watched_list_changed(void)
+{
+	static int looked = 0;
+	static unsigned int last = 0;
+	int changed;
+
+	load_watched_list();
+	changed = looked && last != watched_version;
+	looked = 1;
+	last = watched_version;
+	return changed;
+}
+
+int
+is_watched(const char *detail_id)
+{
+	char *path, *line;
+	int found = 0;
+
+	load_watched_list();
+	if( !watched_list )
+		return 0;
+	path = sql_get_text_field(db, "SELECT PATH from DETAILS where ID = '%q'", detail_id);
+	if( !path )
+		return 0;
+	if( xasprintf(&line, "\n%s\n", path) >= 0 )
+	{
+		found = strstr(watched_list, line) != NULL;
+		free(line);
+	}
+	sqlite3_free(path);
+	return found;
+}

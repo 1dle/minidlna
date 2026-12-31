@@ -48,6 +48,10 @@ image_get_jpeg_resolution(const char * path, int * width, int * height);
 image_s *
 image_new_from_jpeg(const char *path, int is_file, const uint8_t *ptr, int size, int scale, int resize);
 
+/* Draws a green circle with a white checkmark, in the top right corner of the middle square that TVs show. */
+void
+image_draw_checkmark(image_s *pimage);
+
 image_s *
 image_resize(image_s * src_image, int32_t width, int32_t height);
 

@@ -63,6 +63,7 @@
 
 #include "event.h"
 #include "upnpglobalvars.h"
+#include "albumart.h"
 #include "utils.h"
 #include "upnphttp.h"
 #include "upnpsoap.h"
@@ -1191,28 +1192,30 @@ callback(void *args, int argc, char **argv, char **azColName)
 		}
 		if( NON_ZERO(album_art) )
 		{
+			/* Another address, so that devices do not keep the picture they had */
+			const char *mark = *mime == 'v' && is_watched(detailID) ? "-w2" : "";
 			/* Video and audio album art is handled differently */
 			if( *mime == 'v' && (passed_args->filter & FILTER_RES) && !(passed_args->flags & FLAG_MS_PFS) ) {
 				ret = strcatf(str, "&lt;res protocolInfo=\"http-get:*:image/jpeg:DLNA.ORG_PN=JPEG_TN\"&gt;"
-				                   "http://%s:%d/AlbumArt/%s-%s.jpg"
+				                   "http://%s:%d/AlbumArt/%s-%s%s.jpg"
 				                   "&lt;/res&gt;",
-				                   lan_addr[passed_args->iface].str, runtime_vars.port, album_art, detailID);
+				                   lan_addr[passed_args->iface].str, runtime_vars.port, album_art, detailID, mark);
 				if (passed_args->client == ESamsungSeriesCDE ) {
 					ret = strcatf(str, "&lt;res dlna:profileID=\"JPEG_SM\" xmlns:dlna=\"urn:schemas-dlna-org:metadata-1-0/\""
 							   " protocolInfo=\"http-get:*:image/jpeg:DLNA.ORG_PN=JPEG_SM;"
 							   "DLNA.ORG_OP=01;DLNA.ORG_CI=1;DLNA.ORG_FLAGS=%08X%024X\" resolution=\"320x320\"&gt;"
-							   "http://%s:%d/AlbumArt/%s-%s.jpg"
+							   "http://%s:%d/AlbumArt/%s-%s%s.jpg"
 							   "&lt;/res&gt;",
 							   DLNA_FLAG_DLNA_V1_5|DLNA_FLAG_TM_B|DLNA_FLAG_TM_I, 0,
-							   lan_addr[passed_args->iface].str, runtime_vars.port, album_art, detailID);
+							   lan_addr[passed_args->iface].str, runtime_vars.port, album_art, detailID, mark);
 				}
 			} else if( passed_args->filter & FILTER_UPNP_ALBUMARTURI ) {
 				ret = strcatf(str, "&lt;upnp:albumArtURI");
 				if( passed_args->filter & FILTER_UPNP_ALBUMARTURI_DLNA_PROFILEID ) {
 					ret = strcatf(str, " dlna:profileID=\"JPEG_TN\" xmlns:dlna=\"urn:schemas-dlna-org:metadata-1-0/\"");
 				}
-				ret = strcatf(str, "&gt;http://%s:%d/AlbumArt/%s-%s.jpg&lt;/upnp:albumArtURI&gt;",
-				                   lan_addr[passed_args->iface].str, runtime_vars.port, album_art, detailID);
+				ret = strcatf(str, "&gt;http://%s:%d/AlbumArt/%s-%s%s.jpg&lt;/upnp:albumArtURI&gt;",
+				                   lan_addr[passed_args->iface].str, runtime_vars.port, album_art, detailID, mark);
 			}
 		}
 		if( (passed_args->flags & FLAG_MS_PFS) && *mime == 'i' ) {

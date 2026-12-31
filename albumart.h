@@ -27,4 +27,8 @@
 void update_if_album_art(const char *path);
 int64_t find_album_art(const char *path, uint8_t *image_data, int image_size);
 
+/* hurkaMM's list of watched videos, one full path on each line. */
+int watched_list_changed(void);
+int is_watched(const char *detail_id);
+
 #endif

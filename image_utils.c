@@ -797,6 +797,59 @@ image_resize(image_s * src_image, int32_t width, int32_t height)
 }
 
 
+/* Whether a point is closer to the line from a to b than the given distance. */
+static int
+near_line(double x, double y, double ax, double ay, double bx, double by, double distance)
+{
+	double dx = bx - ax, dy = by - ay;
+	double t = ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy);
+
+	t = t < 0 ? 0 : t > 1 ? 1 : t;
+	x -= ax + t * dx;
+	y -= ay + t * dy;
+	return x * x + y * y < distance * distance;
+}
+
+void
+image_draw_checkmark(image_s *pimage)
+{
+	int small = pimage->width < pimage->height ? pimage->width : pimage->height;
+	double r = small / 7.0 < 9 ? 9 : small / 7.0;
+	double cx = (pimage->width + small) / 2.0 - 1.35 * r, cy = (pimage->height - small) / 2.0 + 1.35 * r;
+	int x, y, i;
+
+	for( y = 0; y < pimage->height && y <= cy + r; y++ )
+	{
+		for( x = cx - r < 0 ? 0 : cx - r; x < pimage->width; x++ )
+		{
+			int white = 0, green = 0, old;
+			pix p = pimage->buf[y * pimage->width + x];
+
+			/* 16 points in each pixel, for smooth edges */
+			for( i = 0; i < 16; i++ )
+			{
+				double px = (x + (i % 4 + 0.5) / 4 - cx) / r;
+				double py = (y + (i / 4 + 0.5) / 4 - cy) / r;
+				double d = px * px + py * py;
+
+				if( d > 1 )
+					continue;
+				if( d > 0.78 ||
+				    near_line(px, py, -0.42, 0.02, -0.12, 0.34, 0.13) ||
+				    near_line(px, py, -0.12, 0.34, 0.44, -0.30, 0.13) )
+					white++;
+				else
+					green++;
+			}
+			old = 16 - white - green;
+			pimage->buf[y * pimage->width + x] = COL(
+				(COL_RED(p) * old + 255 * white + 22 * green) / 16,
+				(COL_GREEN(p) * old + 255 * white + 150 * green) / 16,
+				(COL_BLUE(p) * old + 255 * white + 65 * green) / 16);
+		}
+	}
+}
+
 unsigned char *
 image_save_to_jpeg_buf(image_s * pimage, int * size)
 {

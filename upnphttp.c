@@ -1494,6 +1494,36 @@ SendResp_icon(struct upnphttp * h, char * icon)
 	CloseSocket_upnphttp(h);
 }
 
+/* Sends a picture with a checkmark. Returns 0 when that is not possible, before sending anything. */
+static int
+send_marked_art(struct upnphttp * h, const char * path)
+{
+	char header[512];
+	struct string_s str;
+	image_s *image;
+	unsigned char *data;
+	int size = 0;
+
+	image = image_new_from_jpeg(path, 1, NULL, 0, 1, ROTATE_NONE);
+	if( !image )
+		return 0;
+	image_draw_checkmark(image);
+	data = image_save_to_jpeg_buf(image, &size);
+	image_free(image);
+	if( !data )
+		return 0;
+
+	INIT_STR(str, header);
+	start_dlna_header(&str, 200, "Interactive", "image/jpeg");
+	strcatf(&str, "Content-Length: %d\r\n"
+	              "contentFeatures.dlna.org: DLNA.ORG_PN=JPEG_TN\r\n\r\n",
+	              size);
+	if( send_data(h, str.data, str.off, MSG_MORE) == 0 && h->req_command != EHead )
+		send_data(h, (char *)data, size, 0);
+	free(data);
+	return 1;
+}
+
 static void
 SendResp_albumArt(struct upnphttp * h, char * object)
 {
@@ -1521,6 +1551,14 @@ SendResp_albumArt(struct upnphttp * h, char * object)
 		return;
 	}
 	DPRINTF(E_INFO, L_HTTP, "Serving album art ID: %lld [%s]\n", id, path);
+
+	/* The address says whether the checkmark belongs on it, so saved copies are always right */
+	if( strstr(object, "-w2.jpg") && send_marked_art(h, path) )
+	{
+		sqlite3_free(path);
+		CloseSocket_upnphttp(h);
+		return;
+	}
 
 	fd = _open_file(path);
 	if( fd < 0 ) {

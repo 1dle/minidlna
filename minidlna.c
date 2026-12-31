@@ -78,6 +78,7 @@
 
 #include "event.h"
 #include "upnpglobalvars.h"
+#include "albumart.h"
 #include "sql.h"
 #include "upnphttp.h"
 #include "upnpdescgen.h"
@@ -1335,6 +1336,8 @@ main(int argc, char **argv)
 					last_changecnt = -1;
 				}
 			}
+			if (watched_list_changed())
+				last_changecnt = -1;
 			if (sqlite3_total_changes(db) != last_changecnt)
 			{
 				updateID++;
