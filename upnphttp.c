@@ -1311,7 +1311,8 @@ send_data(struct upnphttp * h, char * header, size_t size, int flags)
 	return 1;
 }
 
-static void
+/* Returns the offset it got to */
+static off_t
 send_file(struct upnphttp * h, int sendfd, off_t offset, off_t end_offset)
 {
 	off_t send_size;
@@ -1376,6 +1377,7 @@ send_file(struct upnphttp * h, int sendfd, off_t offset, off_t end_offset)
 		offset += ret;
 	}
 	free(buf);
+	return offset;
 }
 
 static void
@@ -2033,7 +2035,9 @@ SendResp_dlnafile(struct upnphttp *h, char *object)
 	}
 #endif
 
-	DPRINTF(E_INFO, L_HTTP, "Serving DetailID: %lld [%s]\n", (long long)id, last_file.path);
+	/* hurkaMM reads this line and the next two kinds, to know what was watched and where */
+	DPRINTF(E_INFO, L_HTTP, "%s from byte %jd: Serving DetailID: %lld [%s]\n",
+	        inet_ntoa(h->clientaddr), (intmax_t)h->req_RangeStart, (long long)id, last_file.path);
 
 	if( h->reqflags & FLAG_XFERSTREAMING )
 	{
@@ -2152,7 +2156,11 @@ SendResp_dlnafile(struct upnphttp *h, char *object)
 	if( send_data(h, str.data, str.off, MSG_MORE) == 0 )
 	{
 		if( h->req_command != EHead )
-			send_file(h, sendfh, offset, h->req_RangeEnd);
+		{
+			off_t reached = send_file(h, sendfh, offset, h->req_RangeEnd);
+			DPRINTF(E_INFO, L_HTTP, "%s got bytes %jd-%jd of %jd: Served [%s]\n",
+			        inet_ntoa(h->clientaddr), (intmax_t)h->req_RangeStart, (intmax_t)reached, (intmax_t)size, last_file.path);
+		}
 	}
 	close(sendfh);
 

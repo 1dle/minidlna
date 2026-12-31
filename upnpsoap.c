@@ -2261,6 +2261,13 @@ SamsungSetBookmark(struct upnphttp * h, const char * action)
 				   sec, (long long)detailID);
 		if( ret != SQLITE_OK )
 			DPRINTF(E_WARN, L_METADATA, "Error setting bookmark %s on ObjectID='%s'\n", PosSecond, rid);
+		else
+		{
+			char *path = sql_get_text_field(db, "SELECT PATH from DETAILS where ID = %lld", (long long)detailID);
+			if( path )
+				DPRINTF(E_INFO, L_HTTP, "%s saved position %d: Stopped [%s]\n", inet_ntoa(h->clientaddr), sec, path);
+			sqlite3_free(path);
+		}
 		BuildSendAndCloseSoapResp(h, resp, sizeof(resp)-1);
 	}
 	else
